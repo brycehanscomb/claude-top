@@ -2,10 +2,12 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/user/claude-top/internal/client"
 	"github.com/user/claude-top/internal/model"
 )
@@ -185,7 +187,134 @@ func formatDuration(d time.Duration) string {
 	return fmt.Sprintf("%dm %02ds", m, s)
 }
 
-// View will be implemented in Task 6
 func (m Model) View() string {
-	return ""
+	if m.quitting {
+		return ""
+	}
+
+	var b strings.Builder
+
+	// Header
+	header := HeaderStyle.Render("claude-top")
+	b.WriteString(header)
+	b.WriteString("\n\n")
+
+	// Error state
+	if m.err != nil {
+		errMsg := fmt.Sprintf("Cannot connect to claude-tracker daemon.\n\nStart with: claude-tracker daemon\n\nSocket: %s\n\nError: %v",
+			m.client.SocketPath(), m.err)
+		b.WriteString(ErrorStyle.Render(errMsg))
+		b.WriteString("\n\n")
+		b.WriteString(HelpStyle.Render("Press q to quit"))
+		return b.String()
+	}
+
+	// No sessions
+	if len(m.sessions) == 0 {
+		b.WriteString(lipgloss.NewStyle().Foreground(ColorDim).Render("No active sessions"))
+		b.WriteString("\n\n")
+		b.WriteString(HelpStyle.Render("Press q to quit"))
+		return b.String()
+	}
+
+	// Table header
+	headerRow := fmt.Sprintf("  %-5s %-24s %-20s %-10s %-5s",
+		"STATE", "PROJECT", "DIRECTORY", "DURATION", "MODE")
+	b.WriteString(lipgloss.NewStyle().Bold(true).Foreground(ColorHeader).Render(headerRow))
+	b.WriteString("\n")
+
+	// Sessions
+	for i, s := range m.sessions {
+		icon, color := StateIcon(s.State)
+		stateStr := lipgloss.NewStyle().Foreground(color).Render(icon + " " + truncate(s.State, 20))
+
+		dir := truncatePath(s.WorkingDir, 18)
+		duration := formatDuration(s.Duration())
+
+		row := fmt.Sprintf("%-24s %-20s %-10s %-5s",
+			truncate(s.ProjectName, 22),
+			dir,
+			duration,
+			s.Mode)
+
+		cursor := "  "
+		if i == m.cursor {
+			cursor = "▸ "
+			row = SelectedRowStyle.Render(stateStr + " " + row)
+		} else {
+			row = NormalRowStyle.Render(stateStr + " " + row)
+		}
+
+		b.WriteString(cursor + row)
+		b.WriteString("\n")
+	}
+
+	// Footer
+	b.WriteString("\n")
+
+	// Status counts
+	counts := m.stateCounts()
+	statusLine := fmt.Sprintf("%d active", len(m.sessions))
+	if counts["thinking"] > 0 {
+		statusLine += fmt.Sprintf("  │  thinking: %d", counts["thinking"])
+	}
+	if counts["tool_running"] > 0 {
+		statusLine += fmt.Sprintf("  tool: %d", counts["tool_running"])
+	}
+	waitingCount := counts["waiting_for_response"] + counts["waiting_for_approval"] +
+		counts["waiting_for_clarification"] + counts["waiting_for_input"]
+	if waitingCount > 0 {
+		statusLine += fmt.Sprintf("  waiting: %d", waitingCount)
+	}
+
+	b.WriteString(FooterStyle.Render(statusLine))
+
+	// Message (if any)
+	if m.message != "" {
+		b.WriteString("  │  ")
+		b.WriteString(lipgloss.NewStyle().Foreground(lipgloss.Color("220")).Render(m.message))
+	}
+
+	// Help
+	b.WriteString("\n")
+	b.WriteString(HelpStyle.Render("↑↓ select  ⏎ jump  q quit"))
+
+	return b.String()
+}
+
+func (m Model) stateCounts() map[string]int {
+	counts := make(map[string]int)
+	for _, s := range m.sessions {
+		counts[s.State]++
+	}
+	return counts
+}
+
+func truncate(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	return s[:max-1] + "…"
+}
+
+func truncatePath(path string, max int) string {
+	if len(path) <= max {
+		return path
+	}
+	// Try to show ~ for home
+	if strings.HasPrefix(path, "/Users/") {
+		parts := strings.SplitN(path, "/", 4)
+		if len(parts) >= 4 {
+			path = "~/" + parts[3]
+		}
+	} else if strings.HasPrefix(path, "/home/") {
+		parts := strings.SplitN(path, "/", 4)
+		if len(parts) >= 4 {
+			path = "~/" + parts[3]
+		}
+	}
+	if len(path) <= max {
+		return path
+	}
+	return path[:max-1] + "…"
 }

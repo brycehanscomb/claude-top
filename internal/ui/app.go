@@ -161,15 +161,8 @@ func (m Model) jumpToPane() (tea.Model, tea.Cmd) {
 		m.message = "No tmux pane for this session"
 		return m, clearMessageCmd()
 	}
-	// Quit first, then exec tmux (cleaner terminal state)
-	m.quitting = true
-	return m, tea.Sequence(
-		tea.Quit,
-		func() tea.Msg {
-			tmux.SelectPane(s.TmuxPane)
-			return nil
-		},
-	)
+	tmux.SelectPane(s.TmuxPane)
+	return m, nil
 }
 
 var keys = keyMap{

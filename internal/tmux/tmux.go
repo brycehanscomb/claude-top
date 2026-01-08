@@ -7,7 +7,8 @@ import (
 
 // SelectPane switches to the specified tmux pane
 func SelectPane(pane string) error {
-	cmd := exec.Command("tmux", "select-pane", "-t", pane)
+	// Use switch-client to handle panes in different windows/sessions
+	cmd := exec.Command("tmux", "switch-client", "-t", pane)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	return cmd.Run()

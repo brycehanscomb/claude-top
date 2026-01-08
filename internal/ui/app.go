@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/user/claude-top/internal/client"
 	"github.com/user/claude-top/internal/model"
+	"github.com/user/claude-top/internal/tmux"
 )
 
 type Model struct {
@@ -150,9 +151,15 @@ func (m Model) jumpToPane() (tea.Model, tea.Cmd) {
 		m.message = "No tmux pane for this session"
 		return m, clearMessageCmd()
 	}
-	// Placeholder - will be implemented in Task 7
+	// Quit first, then exec tmux (cleaner terminal state)
 	m.quitting = true
-	return m, tea.Quit
+	return m, tea.Sequence(
+		tea.Quit,
+		func() tea.Msg {
+			tmux.SelectPane(s.TmuxPane)
+			return nil
+		},
+	)
 }
 
 var keys = keyMap{

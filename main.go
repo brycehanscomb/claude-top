@@ -1,7 +1,10 @@
 package main
 
-import "fmt"
+import "github.com/user/claude-top/cmd"
+
+var version = "dev"
 
 func main() {
-	fmt.Println("claude-top")
+	cmd.SetVersion(version)
+	cmd.Execute()
 }

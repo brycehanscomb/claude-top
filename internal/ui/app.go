@@ -14,14 +14,15 @@ import (
 )
 
 type Model struct {
-	client   *client.Client
-	sessions []model.Session
-	cursor   int
-	width    int
-	height   int
-	err      error
-	quitting bool
-	message  string // Temporary message (e.g., "No tmux pane")
+	client          *client.Client
+	sessions        []model.Session
+	cursor          int
+	width           int
+	height          int
+	err             error
+	quitting        bool
+	message         string        // Temporary message (e.g., "No tmux pane")
+	refreshInterval time.Duration // Custom refresh interval (default 1s)
 }
 
 type tickMsg time.Time
@@ -37,12 +38,21 @@ func NewModel(c *client.Client) Model {
 	}
 }
 
-func (m Model) Init() tea.Cmd {
-	return tea.Batch(tickCmd(), fetchSessionsCmd(m.client))
+func (m Model) WithRefresh(d time.Duration) Model {
+	m.refreshInterval = d
+	return m
 }
 
-func tickCmd() tea.Cmd {
-	return tea.Tick(time.Second, func(t time.Time) tea.Msg {
+func (m Model) Init() tea.Cmd {
+	return tea.Batch(m.tickCmd(), fetchSessionsCmd(m.client))
+}
+
+func (m Model) tickCmd() tea.Cmd {
+	interval := time.Second
+	if m.refreshInterval > 0 {
+		interval = m.refreshInterval
+	}
+	return tea.Tick(interval, func(t time.Time) tea.Msg {
 		return tickMsg(t)
 	})
 }
@@ -71,7 +81,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tickMsg:
-		return m, tea.Batch(tickCmd(), fetchSessionsCmd(m.client))
+		return m, tea.Batch(m.tickCmd(), fetchSessionsCmd(m.client))
 
 	case sessionsMsg:
 		m.err = msg.err

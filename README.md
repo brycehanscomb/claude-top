@@ -6,7 +6,7 @@ Real-time TUI for monitoring Claude Code sessions.
 
 ## Overview
 
-`claude-top` provides an htop-style interface for viewing active Claude Code sessions tracked by the [claude-tracker](https://github.com/user/claude-tracker) daemon. It displays session state, project name, directory, duration, and mode with live updates.
+`claude-top` provides an htop-style interface for viewing active Claude Code sessions tracked by the [claude-tracker](https://github.com/brycehanscomb/claude-tracker) daemon. It displays session state, project name, directory, duration, and mode with live updates.
 
 ## Features
 
